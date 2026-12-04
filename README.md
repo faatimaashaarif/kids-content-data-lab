@@ -1,10 +1,10 @@
 # Kids Content Data Lab
 
-A small learning project. It collects public YouTube statistics for a few children's channels every day, stores them in a database, and shows how each channel changes over time. It also checks the latest videos for common metadata problems.
+A small learning project. It collects public YouTube statistics for a few children's channels every day, stores them in a database, and shows how each channel changes over time. It also checks the latest videos for common metadata problems, and lets Claude answer questions from the data through a small MCP server.
 
-Built with Python, SQLite and the YouTube Data API. It uses public data only and isn't affiliated with any of the channels.
+Built with Python, SQLite, the YouTube Data API and the Model Context Protocol (MCP). It uses public data only and isn't affiliated with any of the channels.
 
-## What it does (steps 1 to 3 of 6)
+## What it does (steps 1 to 4 of 6)
 
 | File | What it does |
 | --- | --- |
@@ -13,6 +13,7 @@ Built with Python, SQLite and the YouTube Data API. It uses public data only and
 | `check_quality.py` | Checks the data for missing values, duplicates, stale data and odd changes, and prints PASS / WARN / FAIL |
 | `fetch_videos.py` | Saves the latest 10 videos for each channel (title, description, tag count, made-for-kids flag). Running it again updates the same videos instead of adding copies |
 | `check_videos.py` | Flags videos with no description, titles over 70 characters (YouTube cuts these off in search) and no tags |
+| `kids_mcp.py` | A small MCP server with one read-only tool, `latest_stats`, so Claude can answer questions like "What are Blippi's latest stats?" from the database |
 
 Run `fetch_stats.py` once a day. After two or more runs, `view_stats.py` shows the change.
 
@@ -22,7 +23,7 @@ Run `fetch_stats.py` once a day. After two or more runs, `view_stats.py` shows t
 cd kids-content-data-lab
 python3 -m venv .venv                 # make a private space for this project's packages
 source .venv/bin/activate             # switch into it (your prompt shows (.venv))
-pip install -r requirements.txt       # install requests
+pip install -r requirements.txt       # install requests and mcp
 export YOUTUBE_API_KEY="paste-your-key-here"   # only lasts for this terminal window
 
 python3 fetch_stats.py                # step 1: save today's channel stats
@@ -32,12 +33,27 @@ python3 fetch_videos.py               # step 3: save the latest videos
 python3 check_videos.py               #         check the videos
 ```
 
+## Connect it to Claude (step 4)
+
+In the Claude desktop app, go to Settings, then Developer, then Edit Config, and add this inside the outer `{ }` of `claude_desktop_config.json`, using your own full paths:
+
+```json
+"mcpServers": {
+  "kids-content-data-lab": {
+    "command": "/full/path/to/kids-content-data-lab/.venv/bin/python",
+    "args": ["/full/path/to/kids-content-data-lab/kids_mcp.py"]
+  }
+}
+```
+
+Fully quit Claude (Cmd + Q), reopen it, and ask: "What are Blippi's latest stats?" The database is opened read-only, so Claude can read the data but never change it.
+
 ## Roadmap
 
 1. **Collect the data** (done): daily channel stats into SQLite
 2. **Check the data** (done): missing values, duplicates, stale data, odd changes
 3. **Check the videos** (done): missing descriptions, very long titles, missing tags
-4. **Let AI use it**: an MCP server so Claude can answer questions from the database
+4. **Let AI use it** (done): an MCP server so Claude can answer questions from the database
 5. **Test the AI**: 10 questions with known answers, and a score
 6. **Try BigQuery**: load the data into the free sandbox and rerun the `LAG` query
 
@@ -52,3 +68,16 @@ python3 check_videos.py               #         check the videos
 - *Wrote my own checks:* in check_videos.py I wrote the long-title and no-tags checks. Along the way I fixed a silent bug: `= NULL` never matches anything in SQL, so empty values need `IS NULL`.
 - *What the videos showed:* every channel uploads about one video a day. Over half of the latest titles (22 to 25 of 40) are longer than 70 characters, which is probably deliberate for search, so it's a question for a content team rather than a mistake. Tag counts ranged from 16 to 52.
 - *Replace vs keep history:* channel stats use a plain `INSERT` because I want a history to compare days. Videos use `INSERT OR REPLACE` because I only need each video's current details.
+- *Read-only by default:* the MCP server opens the database with `mode=ro`, so an AI tool can look at the data but can't change or delete anything. Giving a tool the least access it needs felt like the right default.
+- *Libraries change:* most MCP tutorials use version 1 of the Python library (`FastMCP`), but version 2 renamed it to `MCPServer`. I checked the current version rather than copying old examples.
+
+## How I built this
+
+I built this project step by step with Claude as a mentor. Claude explained each part, answered my questions, helped me debug, and wrote a lot of the code. Where I could, I wrote parts myself so I'd properly understand what I was writing rather than just trusting the output.
+
+Parts I wrote myself:
+- The "new videos" column in `view_stats.py` (`video_count` and `videos_since_last_run`)
+- The long-title and no-tags checks in `check_videos.py`, including fixing my own bugs (a missing comma before the query values, and `= NULL`, which never matches in SQL, so I changed it to `IS NULL`)
+- `kids_mcp.py`: I typed the whole server myself with Claude explaining each part, and worked out its SQL query (table, filter and newest-first ordering) from hints. I then tested it, set up the Claude connection and checked it answered with real data.
+
+I can explain every line, and I'm aiming to write more of each new step myself.
