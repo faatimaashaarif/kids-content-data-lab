@@ -73,11 +73,10 @@ Fully quit Claude (Cmd + Q), reopen it, and ask: "What are Blippi's latest stats
 
 ## How I built this
 
-I built this project step by step with Claude as a mentor. Claude explained each part, answered my questions, helped me debug, and wrote a lot of the code. Where I could, I wrote parts myself so I'd properly understand what I was writing rather than just trusting the output.
+I built this project step by step with Claude as a mentor. Claude explained some parts, answered my questions and helped me debug. Where I could, I wrote parts myself so I'd properly understand what I was writing rather than just trusting the output.
 
 Parts I wrote myself:
 - The "new videos" column in `view_stats.py` (`video_count` and `videos_since_last_run`)
 - The long-title and no-tags checks in `check_videos.py`, including fixing my own bugs (a missing comma before the query values, and `= NULL`, which never matches in SQL, so I changed it to `IS NULL`)
-- `kids_mcp.py`: I typed the whole server myself with Claude explaining each part, and worked out its SQL query (table, filter and newest-first ordering) from hints. I then tested it, set up the Claude connection and checked it answered with real data.
+- `kids_mcp.py`: I typed the whole server myself with Claude explaining a few parts, and worked out its SQL query (table, filter and newest-first ordering). I then tested it, set up the Claude connection and checked it answered with real data.
 
-I can explain every line, and I'm aiming to write more of each new step myself.
