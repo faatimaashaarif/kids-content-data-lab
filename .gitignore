@@ -5,3 +5,6 @@
 # Python's virtual environment and cache folders
 .venv/
 __pycache__/
+# Exported copy of the database for BigQuery (made with one command)
+*.csv
+

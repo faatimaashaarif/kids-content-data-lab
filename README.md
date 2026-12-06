@@ -4,7 +4,7 @@ A small learning project. It collects public YouTube statistics for a few childr
 
 Built with Python, SQLite, the YouTube Data API and the Model Context Protocol (MCP). It uses public data only and isn't affiliated with any of the channels.
 
-## What it does (steps 1 to 4 of 6)
+## What it does (5 of 6 steps done)
 
 | File | What it does |
 | --- | --- |
@@ -14,6 +14,7 @@ Built with Python, SQLite, the YouTube Data API and the Model Context Protocol (
 | `fetch_videos.py` | Saves the latest 10 videos for each channel (title, description, tag count, made-for-kids flag). Running it again updates the same videos instead of adding copies |
 | `check_videos.py` | Flags videos with no description, titles over 70 characters (YouTube cuts these off in search) and no tags |
 | `kids_mcp.py` | A small MCP server with one read-only tool, `latest_stats`, so Claude can answer questions like "What are Blippi's latest stats?" from the database |
+| `bigquery_lag.sql` | The same "views since last run" query, run in the BigQuery sandbox on data exported from `stats.db` |
 
 Run `fetch_stats.py` once a day. After two or more runs, `view_stats.py` shows the change.
 
@@ -45,8 +46,17 @@ In the Claude desktop app, go to Settings, then Developer, then Edit Config, and
   }
 }
 ```
-
 Fully quit Claude (Cmd + Q), reopen it, and ask: "What are Blippi's latest stats?" The database is opened read-only, so Claude can read the data but never change it.
+
+## Try it in BigQuery (step 6)
+
+Export the table to a CSV, upload it to a dataset in the free BigQuery sandbox, then run `bigquery_lag.sql`:
+
+```bash
+sqlite3 -header -csv stats.db "SELECT * FROM channel_stats;" > channel_stats.csv
+```
+
+In BigQuery: create a dataset (`kids_lab`), create a table from the uploaded CSV with schema auto-detect (`channel_stats`), and run the query.
 
 ## Roadmap
 
@@ -55,7 +65,7 @@ Fully quit Claude (Cmd + Q), reopen it, and ask: "What are Blippi's latest stats
 3. **Check the videos** (done): missing descriptions, very long titles, missing tags
 4. **Let AI use it** (done): an MCP server so Claude can answer questions from the database
 5. **Test the AI**: 10 questions with known answers, and a score
-6. **Try BigQuery**: load the data into the free sandbox and rerun the `LAG` query
+6. **Try BigQuery** (done): load the data into the free sandbox and rerun the `LAG` query
 
 ## What I learned
 
@@ -70,13 +80,16 @@ Fully quit Claude (Cmd + Q), reopen it, and ask: "What are Blippi's latest stats
 - *Replace vs keep history:* channel stats use a plain `INSERT` because I want a history to compare days. Videos use `INSERT OR REPLACE` because I only need each video's current details.
 - *Read-only by default:* the MCP server opens the database with `mode=ro`, so an AI tool can look at the data but can't change or delete anything. Giving a tool the least access it needs felt like the right default.
 - *Libraries change:* most MCP tutorials use version 1 of the Python library (`FastMCP`), but version 2 renamed it to `MCPServer`. I checked the current version rather than copying old examples.
+- *Same SQL, bigger warehouse:* my LAG query ran in BigQuery with only one change, the full table name in backticks (`project.dataset.table`). BigQuery also tells you how much data a query will scan before it runs, because that's how it charges, so selecting only the columns you need matters at scale.
 
 ## How I built this
 
-I built this project step by step with Claude as a mentor. Claude explained some parts, answered my questions and helped me debug. Where I could, I wrote parts myself so I'd properly understand what I was writing rather than just trusting the output.
+I built this project step by step with Claude as a mentor. Claude explained some parts, answered my questions and helped me debug. Where I could, I wrote majority parts myself so I'd properly understand what I was writing rather than just trusting the output.
 
 Parts I wrote myself:
 - The "new videos" column in `view_stats.py` (`video_count` and `videos_since_last_run`)
 - The long-title and no-tags checks in `check_videos.py`, including fixing my own bugs (a missing comma before the query values, and `= NULL`, which never matches in SQL, so I changed it to `IS NULL`)
 - `kids_mcp.py`: I typed the whole server myself with Claude explaining a few parts, and worked out its SQL query (table, filter and newest-first ordering). I then tested it, set up the Claude connection and checked it answered with real data.
+- `bigquery_lag.sql`: I set up the BigQuery dataset and table myself, then typed and adapted my LAG query for BigQuery, working out the full table name with backticks.
+
 
